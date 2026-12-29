@@ -1,0 +1,7 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="seabattle/seabattle.vcxproj" Id="c232c264-9b24-4039-9dba-da5de03d252b" />
+</Solution>
