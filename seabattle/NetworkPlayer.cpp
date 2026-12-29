@@ -7,80 +7,90 @@
 
 void NetworkPlayer::placeShips() 
 {
-    Utils::clearScreen();
-    std::cout << "\n" << name_ << ": расстановка...\n";
-    std::cout << "1. Вручную\n";
-    std::cout << "2. Автоматически\n";
-    std::cout << "\nВыбор: ";
-    int choice = 2;
-    if (!Utils::readInt(choice)) choice = 2;
+    exitRequested_ = false;
 
-    if (choice != 1) 
+    if (board_.ships().empty()) 
     {
-        Utils::placeShipsAuto(board_);
         Utils::clearScreen();
-        board_.print(false);
-        return;
-    }
+        std::cout << "\n" << name_ << ": расстановка...\n";
+        std::cout << "1. Вручную\n";
+        std::cout << "2. Автоматически\n";
+        std::cout << "\nВыбор: ";
+        int choice = 2;
+        if (!Utils::readInt(choice)) choice = 2;
 
-    const int sizes[] = { 4, 3, 3, 2, 2, 2, 1, 1, 1, 1 };
-    for (int s : sizes) 
-    {
-        bool placed = false;
-        bool needClear = true;
-        while (!placed) 
+        if (choice != 1) 
         {
-            if (needClear) 
-            {
-                Utils::clearScreen();
-                std::cout << "======= Расстановка: " << name_ << " =======\n";
-                std::cout << "Формат: <буква> <столбец> <ориентация>\n";
-                std::cout << "Ориентация: 0 - горизонтальная, 1 - вертикальная\n";
-                board_.print(false);
-            }
-            std::cout << "Корабль " << s << ": ";
-
-            std::string line;
-            if (!std::getline(std::cin, line)) 
-            {
-                std::cin.clear();
-                continue;
-            }
-
-            int x = -1, y = -1;
-            bool horizontal = true;
-            if (!Utils::parsePlacement(line, x, y, horizontal)) 
-            {
-                std::cout << Colors::BrightRed
-                    << "Некорректный формат. Пример: A 0 h, A0v, 0Ah\n"
-                    << Colors::Reset;
-                needClear = false;
-                continue;
-            }
-            if (x < 0 || x >= Board::SIZE) 
-            {
-                std::cout << Colors::BrightRed
-                    << "Столбец 0..9.\n" << Colors::Reset;
-                needClear = false;
-                continue;
-            }
-
-            placed = board_.placeShip(x, y, s, horizontal);
-            if (!placed) 
-            {
-                std::cout << Colors::BrightRed
-                    << "Нельзя так разместить: клетка занята или касается другого корабля.\n"
-                    << Colors::Reset;
-                needClear = false;
-            }
-            else 
-            {
-                needClear = true;
-            }
+            Utils::placeShipsAuto(board_);
+            Utils::clearScreen();
+            board_.print(false);
+            return;
         }
     }
+
+    bool needClear = true;
+
+    while (true) 
+    {
+        std::vector<int> remaining = Utils::computeRemaining(board_);
+        if (remaining.empty()) break;
+
+        if (needClear) 
+        {
+            Utils::clearScreen();
+            std::cout << "======= Расстановка: " << name_ << " =======\n";
+            std::cout << "Формат: <буква> <столбец> <ориентация>\n";
+            std::cout << "Ориентация: h - горизонтальная, v - вертикальная\n\n";
+
+            Utils::printPlacementScreen(board_, remaining);
+            std::cout << "\n";
+        }
+
+        int s = remaining.front();
+        std::cout << "Корабль размером " << s
+            << ". Введите <буква> <столбец> <ориентация>: ";
+
+        std::string line;
+        if (!std::getline(std::cin, line)) {
+            std::cin.clear();
+            continue;
+        }
+
+        int x = -1, y = -1;
+        bool horizontal = true;
+        if (!Utils::parsePlacement(line, x, y, horizontal)) 
+        {
+            std::cout << Colors::BrightRed
+                << "Некорректный формат. Пример: A 0 h, A0v, 0Ah\n"
+                << Colors::Reset;
+            needClear = false;
+            continue;
+        }
+        if (x < 0 || x >= Board::SIZE) 
+        {
+            std::cout << Colors::BrightRed
+                << "Столбец 0..9.\n" << Colors::Reset;
+            needClear = false;
+            continue;
+        }
+
+        if (board_.placeShip(x, y, s, horizontal)) 
+        {
+            needClear = true;
+        }
+        else 
+        {
+            std::cout << Colors::BrightRed
+                << "Нельзя так разместить: клетка занята или касается другого корабля.\n"
+                << Colors::Reset;
+            needClear = false;
+        }
+    }
+
     Utils::clearScreen();
+    std::cout << "======= Расстановка завершена: " << name_ << " =======\n\n";
     board_.print(false);
+    std::cout << "\n";
 }
 
 void NetworkPlayer::exchangeBoards(SocketType sock) 
@@ -99,13 +109,12 @@ void NetworkPlayer::exchangeBoards(SocketType sock)
     }
 }
 
-std::pair<int, int> NetworkPlayer::makeMove(const Board& enemyBoard) 
-{
+std::pair<int, int> NetworkPlayer::makeMove(const Board& enemyBoard) {
     while (true) 
     {
         if (isHost_) 
         {
-            std::cout << "\n" << name_ << ", ваш ход. Введите <буква> <столбец>: ";
+            std::cout << "\n" << name_ << ", ваш ход. Введите <буква> <столбец> (0 - меню): ";
         }
         else 
         {
